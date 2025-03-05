@@ -4,9 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.pidev4.DTO.LoginRequest;
-import tn.esprit.pidev4.DTO.LoginResponse;
-import tn.esprit.pidev4.DTO.UserDTO;
+import tn.esprit.pidev4.DTO.*;
 import tn.esprit.pidev4.Services.UserService;
 
 import java.util.List;
@@ -45,8 +43,24 @@ public class UserController {
 
     // ✅ Seul un ADMIN peut créer un utilisateur
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping
-    public ResponseEntity<String> createUser(@RequestBody UserDTO userDTO) {
+    @PostMapping("agent")
+    public ResponseEntity<String> createAgent(@RequestBody AgentAdministratifDTO userDTO) {
+        userService.createUser(userDTO);
+        return ResponseEntity.ok("Utilisateur créé avec succès ! Un email avec le mot de passe a été envoyé.");
+    }
+
+    // ✅ Seul un ADMIN peut créer un utilisateur
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("teacher")
+    public ResponseEntity<String> createTeacher(@RequestBody EnseignantDTO userDTO) {
+        userService.createUser(userDTO);
+        return ResponseEntity.ok("Utilisateur créé avec succès ! Un email avec le mot de passe a été envoyé.");
+    }
+
+    // ✅ Seul un ADMIN peut créer un utilisateur
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("student")
+    public ResponseEntity<String> createStudent(@RequestBody EtudiantDTO userDTO) {
         userService.createUser(userDTO);
         return ResponseEntity.ok("Utilisateur créé avec succès ! Un email avec le mot de passe a été envoyé.");
     }
@@ -64,4 +78,20 @@ public class UserController {
         userService.deleteUser(id);
         return ResponseEntity.ok("Utilisateur supprimé avec succès !");
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<String> forgotPassword(@RequestParam String email) {
+        try {
+            userService.forgotPassword(email);
+            return ResponseEntity.ok("Password reset email sent successfully.");
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    @GetMapping("/sso/login")
+    public String getSSOLoginUrl() {
+        return userService.getSSOLoginUrl();
+    }
+
 }

@@ -9,8 +9,7 @@ public class UserDTO {
     private String firstName;
     private String lastName;
     private String email;
-    private String password;
-    private String role; // Keycloak Role
+
     public String getFirstName() {
         return firstName;
     }
@@ -35,11 +34,4 @@ public class UserDTO {
         this.email = email;
     }
 
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        this.password = password;
-    }
 }

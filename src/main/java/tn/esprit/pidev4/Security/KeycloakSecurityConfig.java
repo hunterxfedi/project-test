@@ -25,6 +25,8 @@ public class KeycloakSecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/users/login").permitAll()
+                        .requestMatchers("/api/users/forgot-password").permitAll()
+                        .requestMatchers("/api/users/sso/login").permitAll()
                         .requestMatchers("/api/users").hasAuthority("ROLE_ADMINSYS")
                         .requestMatchers("/admin/**").hasAuthority("ROLE_realm-admin")
                         .requestMatchers("/user/**").hasAuthority("ROLE_realm-admin")

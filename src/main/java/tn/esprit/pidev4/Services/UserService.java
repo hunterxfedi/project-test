@@ -10,16 +10,14 @@ import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import tn.esprit.pidev4.DTO.LoginRequest;
-import tn.esprit.pidev4.DTO.LoginResponse;
-import tn.esprit.pidev4.DTO.UserDTO;
+import tn.esprit.pidev4.DTO.*;
 import tn.esprit.pidev4.Repositories.UserRepository;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
-
 public class UserService {
 
     @Autowired
@@ -30,15 +28,13 @@ public class UserService {
     public UserService(Keycloak keycloak, UserRepository userRepository) {
         this.keycloak = keycloak;
         this.userRepository = userRepository;
-        System.out.println("Keycloak instance: " + keycloak);
-        System.out.println("UserRepository instance: " + userRepository);
     }
 
     @Value("${keycloak.auth-server-url}")
     private String keycloakServerUrl;
 
     @Value("${keycloak.realm}")
-    private String keycloakRealm;  // Fixed variable conflict
+    private String keycloakRealm;
 
     @Value("${keycloak.client-id}")
     private String clientId;
@@ -46,49 +42,36 @@ public class UserService {
     @Value("${keycloak.client-secret}")
     private String clientSecret;
 
-    // ✅ Login User
     public LoginResponse loginUser(LoginRequest loginRequest) {
         try {
             Keycloak keycloakInstance = KeycloakBuilder.builder()
                     .serverUrl(keycloakServerUrl)
-                    .realm(keycloakRealm)  // Use corrected variable
+                    .realm(keycloakRealm)
                     .clientId(clientId)
                     .clientSecret(clientSecret)
                     .grantType("password")
                     .username(loginRequest.getEmail())
                     .password(loginRequest.getPassword())
                     .build();
-            try {
-                AccessTokenResponse tokenResponse = keycloakInstance.tokenManager().getAccessToken();
-                return new LoginResponse(tokenResponse.getToken(), tokenResponse.getRefreshToken());
 
-            }catch (Exception e){
-                e.printStackTrace();
-                System.out.println(e.getMessage());
-            }
-
+            AccessTokenResponse tokenResponse = keycloakInstance.tokenManager().getAccessToken();
+            return new LoginResponse(tokenResponse.getToken(), tokenResponse.getRefreshToken());
         } catch (Exception e) {
             throw new RuntimeException("Invalid credentials!", e);
         }
-        return null;
     }
 
-    // ✅ Get All Users
     public List<UserDTO> getAllUsers() {
-        System.out.println("teeeeeeeest");
-        System.out.println(keycloak.realm(keycloakRealm).users().list());
         return keycloak.realm(keycloakRealm).users().list().stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
 
-    // ✅ Get User by ID
     public UserDTO getUserById(String userId) {
         UserRepresentation user = keycloak.realm(keycloakRealm).users().get(userId).toRepresentation();
         return convertToDTO(user);
     }
 
-    // ✅ Create User with Secure Password
     public void createUser(UserDTO userDTO) {
         try {
             UserRepresentation user = new UserRepresentation();
@@ -97,24 +80,50 @@ public class UserService {
             user.setEmail(userDTO.getEmail());
             user.setEnabled(true);
             user.setUsername(userDTO.getEmail());
+            user.setEmailVerified(true);
 
-            // ✅ Generate Secure Password
-            String passwordValue = (userDTO.getPassword() != null && !userDTO.getPassword().isEmpty())
-                    ? userDTO.getPassword()
-                    : generateRandomPassword();
+            // Initialize attributes if not already
+            if (user.getAttributes() == null) {
+                user.setAttributes(new HashMap<>());
+            }
 
+            // Assign role based on user type
+            String role = determineUserRole(userDTO);
+            user.setRealmRoles(List.of(role));
+
+            // Add custom attributes based on user type
+            if (userDTO instanceof AgentAdministratifDTO) {
+                user.getAttributes().put("service", ((AgentAdministratifDTO) userDTO).getService());
+            } else if (userDTO instanceof EnseignantDTO) {
+                user.getAttributes().put("departement", ((EnseignantDTO) userDTO).getDepartement());
+            } else if (userDTO instanceof EtudiantDTO) {
+                user.getAttributes().put("specialite", ((EtudiantDTO) userDTO).getSpecialite());
+                user.getAttributes().put("niveau", ((EtudiantDTO) userDTO).getNiveau());
+            }
+
+            // Generate password
+            String passwordValue = generateRandomPassword();
             CredentialRepresentation password = new CredentialRepresentation();
             password.setType(CredentialRepresentation.PASSWORD);
             password.setValue(passwordValue);
             password.setTemporary(true);
             user.setCredentials(List.of(password));
 
+            // Create the user in Keycloak
             Response response = keycloak.realm(keycloakRealm).users().create(user);
             if (response.getStatus() != 201) {
                 throw new RuntimeException("Failed to create user: " + response.getStatus());
             }
 
-            // ✅ Send Password by Email
+            // Get the user ID and send verification email
+            String userId = keycloak.realm(keycloakRealm).users()
+                    .search(userDTO.getEmail()).stream()
+                    .filter(u -> u.getEmail().equals(userDTO.getEmail()))
+                    .findFirst()
+                    .map(UserRepresentation::getId)
+                    .orElseThrow(() -> new RuntimeException("User creation failed, no ID found."));
+
+            sendVerificationEmail(userId);
             sendPasswordByEmail(userDTO.getEmail(), passwordValue);
 
         } catch (Exception e) {
@@ -122,17 +131,33 @@ public class UserService {
         }
     }
 
-    // ✅ Generate Secure Password
+
+
+    private String determineUserRole(UserDTO userDTO) {
+        if (userDTO instanceof AgentAdministratifDTO) {
+            return "ADMINSYS"; // Role for Agent
+        } else if (userDTO instanceof EnseignantDTO) {
+            return "TEACHER"; // Role for Teacher
+        } else if (userDTO instanceof EtudiantDTO) {
+            return "STUDENT"; // Role for Student
+        } else {
+            throw new RuntimeException("Unknown user type");
+        }
+    }
+
+
+    private void sendVerificationEmail(String userId) {
+        keycloak.realm(keycloakRealm).users().get(userId).executeActionsEmail(List.of("VERIFY_EMAIL"));
+    }
+
     private String generateRandomPassword() {
         return RandomStringUtils.randomAlphanumeric(10);
     }
 
-    // ✅ Simulate Sending Password by Email
     private void sendPasswordByEmail(String email, String password) {
         System.out.println("Email sent to " + email + " with password: " + password);
     }
 
-    // ✅ Update User
     public void updateUser(String userId, UserDTO userDTO) {
         UserRepresentation user = keycloak.realm(keycloakRealm).users().get(userId).toRepresentation();
         user.setFirstName(userDTO.getFirstName());
@@ -142,17 +167,33 @@ public class UserService {
         keycloak.realm(keycloakRealm).users().get(userId).update(user);
     }
 
-    // ✅ Delete User
     public void deleteUser(String userId) {
         keycloak.realm(keycloakRealm).users().get(userId).remove();
     }
 
-    // ✅ Convert Keycloak User to DTO
     private UserDTO convertToDTO(UserRepresentation user) {
         UserDTO dto = new UserDTO();
         dto.setFirstName(user.getFirstName());
         dto.setLastName(user.getLastName());
         dto.setEmail(user.getEmail());
         return dto;
+    }
+
+    public void forgotPassword(String email) {
+        List<UserRepresentation> users = keycloak.realm(keycloakRealm).users().search(email);
+        if (users.isEmpty()) {
+            throw new RuntimeException("User not found with email: " + email);
+        }
+        String userId = users.get(0).getId();
+        keycloak.realm(keycloakRealm).users().get(userId).executeActionsEmail(List.of("UPDATE_PASSWORD"));
+        System.out.println("Password reset email sent to: " + email);
+    }
+
+    public String getSSOLoginUrl() {
+        return keycloakServerUrl + "/realms/" + keycloakRealm + "/protocol/openid-connect/auth"
+                + "?client_id=" + clientId
+                + "&redirect_uri=http://localhost:4200/sso/callback"
+                + "&response_type=code"
+                + "&scope=openid";
     }
 }
