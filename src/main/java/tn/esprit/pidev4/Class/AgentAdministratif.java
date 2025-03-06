@@ -1,12 +1,10 @@
 package tn.esprit.pidev4.Class;
 
-import jakarta.persistence.Entity;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import lombok.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-@Entity
+@Document(collection = "agents_administratifs")
 @Getter
 @Setter
 @NoArgsConstructor

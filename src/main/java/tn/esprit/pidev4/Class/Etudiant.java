@@ -1,9 +1,14 @@
 package tn.esprit.pidev4.Class;
 
-import jakarta.persistence.*;
-import lombok.*;
 
-@Entity
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.mongodb.core.mapping.DBRef;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document(collection = "etudiants")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -12,7 +17,7 @@ public class Etudiant extends User {
     private String specialite;
     private String niveau;
 
-    @ManyToOne
-    @JoinColumn(name = "enseignant_id")
-    private Enseignant enseignant;
+    @DBRef // References another MongoDB document (optional)
+    private Enseignant enseignant; // Alternatively, store `private String enseignantId;`
 }
+
