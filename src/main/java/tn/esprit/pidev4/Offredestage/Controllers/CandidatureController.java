@@ -3,8 +3,6 @@ package tn.esprit.pidev4.Offredestage.Controllers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import tn.esprit.pidev4.Offredestage.Class.Candidature;
@@ -22,23 +20,11 @@ public class CandidatureController {
     private final CandidatureService candidatureService;
 
     // Soumettre une candidature (sans afficher le statut)
+
     @PostMapping("/submit")
     public ResponseEntity<?> soumettreCandidature(@RequestBody Candidature candidature) {
         try {
-            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-            String email = auth.getName(); // Get logged-in user's email
 
-            // 🔒 Check if the user is a STUDENT
-            List<String> roles = auth.getAuthorities().stream()
-                    .map(role -> role.getAuthority().replace("ROLE_", ""))
-                    .toList();
-
-            if (!roles.contains("STUDENT")) {
-                return ResponseEntity.status(403).body("Seuls les étudiants peuvent soumettre une candidature.");
-            }
-
-            // Inject the logged-in user's email into the candidature
-            candidature.setEmail(email);
 
             Candidature saved = candidatureService.soumettreCandidature(candidature);
             return ResponseEntity.ok(saved);
@@ -47,6 +33,7 @@ public class CandidatureController {
             return ResponseEntity.badRequest().body("Erreur: " + e.getMessage());
         }
     }
+
 
 
     // Lire toutes les candidatures (exclut celles en EN_ATTENTE)
@@ -100,6 +87,7 @@ public class CandidatureController {
     ) {
         candidatureService.saveCv(id, file);
         return ResponseEntity.ok().build();
+        
     }
 
     // (Optional) Download a CV file

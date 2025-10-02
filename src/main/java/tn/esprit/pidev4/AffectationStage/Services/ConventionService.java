@@ -76,4 +76,8 @@ public class ConventionService {
         }
         conventionRepository.deleteById(id);
     }
+
+
+
+
 }

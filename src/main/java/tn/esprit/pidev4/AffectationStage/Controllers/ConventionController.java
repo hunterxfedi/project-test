@@ -20,12 +20,17 @@ import java.util.List;
 public class ConventionController {
     private final ConventionService conventionService;
 
+
+
     public ConventionController(ConventionService conventionService) {
         this.conventionService = conventionService;
     }
 
     // Ajouter une convention (email pris automatiquement du token)
     // ✅ Mise à jour dans ConventionController
+
+
+
 
 
 
